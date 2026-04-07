@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Complete Your Payment</title>
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: #f4f7f6;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+    }
+
+    .payment-card {
+      background: white;
+      padding: 2rem;
+      border-radius: 16px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+      width: 90%;
+      max-width: 400px;
+      text-align: center;
+    }
+
+    .bill-header {
+      color: #333;
+      margin-bottom: 1.5rem;
+      border-bottom: 1px solid #eee;
+      padding-bottom: 1rem;
+    }
+
+    .bill-item {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 0.5rem;
+      color: #666;
+    }
+
+    .total-amount {
+      font-size: 1.5rem;
+      font-weight: bold;
+      color: #007AFF;
+      margin: 1.5rem 0;
+    }
+
+    #pay-btn {
+      background-color: #28a745;
+      color: white;
+      border: none;
+      padding: 12px 30px;
+      font-size: 1rem;
+      font-weight: 600;
+      border-radius: 30px;
+      cursor: pointer;
+      width: 100%;
+      transition: transform 0.2s, background-color 0.2s;
+    }
+
+    #pay-btn:hover {
+      background-color: #218838;
+      transform: translateY(-2px);
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="payment-card">
+    <div class="bill-header">
+      <h2>Order Summary</h2>
+    </div>
+    <div class="bill-item">
+      <span>Service</span>
+      <span>Premium Blog Post</span>
+    </div>
+    <div class="bill-item">
+      <span>Tax</span>
+      <span>₹0.00</span>
+    </div>
+    <div class="total-amount">Total: ₹500.00</div>
+
+    <button id="pay-btn">Pay Now</button>
+  </div>
+
+  <script>
+    const urlParams = new URLSearchParams(window.location.search);
+    const userId = urlParams.get('userId');
+
+    async function startPayment() {
+      try {
+        if (!userId) {
+          alert("Error: User ID missing. Please restart from the app.");
+          return;
+        }
+
+        const btn = document.getElementById("pay-btn");
+        btn.innerText = "Initializing...";
+        btn.disabled = true;
+        console.log("USER ID:", userId);
+        const res = await fetch("http://192.168.1.19:5000/create-order", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ amount: 500 }) // optional but good practice
+        });
+
+        const order = await res.json();
+
+        const options = {
+          key: "rzp_test_SYEp05kQpO38py",
+          amount: order.amount,
+          currency: "INR",
+          name: "myApp",
+          description: "Premium Post Subscription",
+          order_id: order.id,
+
+          handler: async function (response) {
+            try {
+              const verifyRes = await fetch("http://192.168.1.19:5000/verify", {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                  ...response,
+                  userId: userId
+                }),
+              });
+
+              const data = await verifyRes.json();
+
+              if (data.success) {
+                document.querySelector('.payment-card').innerHTML = `
+                  <h2 style="color: #28a745;">Payment Successful ✅</h2>
+                  <p>Returning to myApp...</p>
+                `;
+                setTimeout(() => {
+                  window.location.href = "myApp://profile";
+                }, 2000);
+                console.log("URL:", window.location.href);
+console.log("USER ID:", userId);
+              } else {
+                alert("Verification Failed ❌");
+              }
+
+            } catch (err) {
+              alert("Error verifying payment");
+            }
+          },
+          theme: {
+            color: "#007AFF",
+          },
+        };
+
+        const rzp = new Razorpay(options);
+        rzp.open();
+
+      } catch (err) {
+        console.error("Error:", err);
+        alert("Payment Failed ❌");
+      } finally {
+        const btn = document.getElementById("pay-btn");
+        btn.innerText = "Pay Now";
+        btn.disabled = false;
+      }
+    }
+
+    document.getElementById("pay-btn").onclick = startPayment;
+  </script>
+
+</body>
+
+</html>
