@@ -1,3 +1,4 @@
+require("dotenv").config();
 const express = require("express");
 const Razorpay = require("razorpay");
 const cors = require("cors");
@@ -5,10 +6,11 @@ const crypto = require("crypto");
 const admin = require("firebase-admin");
 
 // Initialize Firebase Admin
-// In a production environment, use a service account key:
-// const serviceAccount = require("./path/to/serviceAccountKey.json");
-// admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });
-const serviceAccount = require("./serviceAccountKey.json");
+const serviceAccount = {
+  projectId: process.env.FIREBASE_PROJECT_ID,
+  clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+  privateKey: process.env.FIREBASE_PRIVATE_KEY ? process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n') : undefined,
+};
 
 admin.initializeApp({
   credential: admin.credential.cert(serviceAccount),
@@ -20,8 +22,8 @@ app.use(express.json());
 app.use(cors());
 
 const razorpay = new Razorpay({
-  key_id: "rzp_test_SYEp05kQpO38py",
-  key_secret: "6JGzAhY9QCI2T21Q6a2VPtjY",
+  key_id: process.env.RAZORPAY_KEY_ID,
+  key_secret: process.env.RAZORPAY_KEY_SECRET,
 });
 
 // 1️⃣ Create Order
@@ -52,7 +54,7 @@ app.post("/verify", async (req, res) => {
   } = req.body;
 
   const generated_signature = crypto
-    .createHmac("sha256", "6JGzAhY9QCI2T21Q6a2VPtjY")
+    .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
     .update(razorpay_order_id + "|" + razorpay_payment_id)
     .digest("hex");
 
